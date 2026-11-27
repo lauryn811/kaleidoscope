@@ -1,0 +1,1456 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kaleidoscope Illusions</title>
+  <style>
+    :root{
+      --bg:#070A12;
+      --panel:rgba(255,255,255,0.06);
+      --text:rgba(255,255,255,0.92);
+      --muted:rgba(255,255,255,0.70);
+      --accent:#7C5CFF;
+      --accent2:#22D3EE;
+    }
+
+    body{
+      margin:0;
+      min-height:100vh;
+      background:
+        radial-gradient(1200px 800px at 20% 10%, rgba(124,92,255,0.35), transparent 60%),
+        radial-gradient(900px 600px at 80% 30%, rgba(34,211,238,0.25), transparent 55%),
+        var(--bg);
+      color:var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      overflow:hidden;
+    }
+
+    .wrap{
+      display:grid;
+      grid-template-columns: 340px 1fr;
+      gap:16px;
+      height:100vh;
+      padding:16px;
+      box-sizing:border-box;
+    }
+
+    @media (max-width: 900px){
+      .wrap{ grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+      .controls{ order: 2; }
+      .stage{ order: 1; }
+    }
+
+    .controls{
+      align-self:stretch;
+      border-radius:16px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.04));
+      border: 1px solid rgba(255,255,255,0.10);
+      padding:14px;
+      box-sizing:border-box;
+      backdrop-filter: blur(8px);
+      overflow:auto;
+    }
+
+    h1{ font-size:18px; margin:4px 0 10px; letter-spacing:0.2px; }
+    .small{ color:var(--muted); font-size:13px; line-height:1.45; margin-bottom:12px; }
+
+    .row{
+      display:flex;
+      gap:10px;
+      margin:10px 0;
+      align-items:center;
+    }
+
+    label{
+      flex:1;
+      font-size:13px;
+      color:var(--muted);
+      line-height:1.25;
+    }
+
+    input[type="range"]{ flex:2; accent-color:var(--accent); }
+    input[type="checkbox"]{ accent-color:var(--accent2); }
+
+    .btns{ display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+
+    button{
+      background: linear-gradient(135deg, rgba(124,92,255,0.95), rgba(34,211,238,0.65));
+      color:white;
+      border:0;
+      padding:10px 12px;
+      border-radius:12px;
+      font-weight:650;
+      cursor:pointer;
+      box-shadow: 0 12px 35px rgba(124,92,255,0.25);
+    }
+
+    button.secondary{
+      background: rgba(255,255,255,0.08);
+      border:1px solid rgba(255,255,255,0.12);
+      box-shadow:none;
+      color:var(--text);
+    }
+
+    .stat{
+      margin-top:10px;
+      padding:10px;
+      border-radius:12px;
+      background: rgba(255,255,255,0.06);
+      border:1px solid rgba(255,255,255,0.10);
+      font-size:13px;
+      color:var(--muted);
+    }
+    .stat b{ color:var(--text); }
+
+    /* Stage (canvas + tap area + overlay text) */
+    .stage{
+      position:relative;
+      border-radius:16px;
+      overflow:hidden;
+      background: rgba(0,0,0,0.20);
+      box-shadow: 0 20px 80px rgba(0,0,0,0.35);
+      height:100%;
+      min-height:320px;
+    }
+
+    canvas{
+      width:100%;
+      height:100%;
+      display:block;
+      touch-action: none;
+    }
+
+    /* Tap-to-change overlay */
+    .tap-overlay{
+      position:absolute;
+      inset:0;
+      display:flex;
+      align-items:flex-end;
+      justify-content:center;
+      pointer-events:none; /* let button area handle clicks */
+      padding:14px;
+    }
+
+    .tap-button{
+      pointer-events:auto;
+      border:1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.08);
+      backdrop-filter: blur(10px);
+      color: var(--text);
+      border-radius:999px;
+      padding:10px 14px;
+      cursor:pointer;
+      box-shadow: 0 18px 60px rgba(0,0,0,0.35);
+      font-weight:700;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      user-select:none;
+    }
+    .tap-button .dot{
+      width:10px;height:10px;border-radius:50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow: 0 0 0 5px rgba(124,92,255,0.15);
+      flex:0 0 auto;
+    }
+
+    /* Modal */
+    .modal-overlay{
+      position:fixed;
+      inset:0;
+      background: rgba(0,0,0,0.55);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+      z-index:9999;
+    }
+    .modal{
+      width:min(720px, 100%);
+      border-radius:16px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.06));
+      border:1px solid rgba(255,255,255,0.14);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 40px 120px rgba(0,0,0,0.55);
+      color:var(--text);
+      overflow:hidden;
+    }
+    .modal-header{
+      padding:14px 16px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      border-bottom:1px solid rgba(255,255,255,0.10);
+    }
+    .modal-header h2{
+      margin:0;
+      font-size:16px;
+      letter-spacing:0.2px;
+    }
+    .modal-close{
+      width:38px;height:38px;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.06);
+      color:var(--text);
+      cursor:pointer;
+      font-size:20px;
+      line-height:1;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+    .modal-body{
+      padding:14px 16px 18px;
+      color: var(--muted);
+      font-size:13.5px;
+      line-height:1.6;
+    }
+    .modal-body .pill{
+      display:inline-block;
+      padding:6px 10px;
+      border-radius:999px;
+      background: rgba(255,255,255,0.08);
+      border:1px solid rgba(255,255,255,0.12);
+      color: var(--text);
+      font-weight:650;
+      margin:6px 6px 0 0;
+      font-size:12.5px;
+    }
+    .modal-grid{
+      margin-top:10px;
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+    }
+    @media (max-width: 680px){
+      .modal-grid{ grid-template-columns: 1fr; }
+    }
+    .tip{
+      border-radius:14px;
+      background: rgba(255,255,255,0.05);
+      border:1px solid rgba(255,255,255,0.10);
+      padding:10px;
+    }
+    .tip b{ color:var(--text); }
+    .modal-footer{
+      padding:12px 16px 16px;
+      border-top:1px solid rgba(255,255,255,0.10);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      flex-wrap:wrap;
+    }
+    .checkbox-row{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      color:var(--muted);
+      font-size:13px;
+    }
+
+    /* ===== Mode tabs + Illusion Lab ===== */
+    .tabs{
+      display:flex; gap:6px; padding:4px; margin-bottom:12px;
+      border-radius:14px;
+      background:rgba(255,255,255,0.06);
+      border:1px solid rgba(255,255,255,0.10);
+    }
+    button.tab{
+      flex:1; background:transparent; box-shadow:none;
+      color:var(--muted); padding:9px 10px;
+    }
+    button.tab.active{
+      background:linear-gradient(135deg, rgba(124,92,255,0.95), rgba(34,211,238,0.65));
+      color:#fff; box-shadow:0 8px 24px rgba(124,92,255,0.25);
+    }
+    .chips{ display:flex; flex-wrap:wrap; gap:6px; margin:12px 0; }
+    button.chip{
+      background:rgba(255,255,255,0.08);
+      border:1px solid rgba(255,255,255,0.12);
+      box-shadow:none; color:var(--text);
+      padding:6px 10px; border-radius:999px;
+      font-size:12.5px; font-weight:600;
+    }
+    button.chip.active{ background:rgba(124,92,255,0.55); border-color:rgba(124,92,255,0.9); }
+    .mode-bar{
+      position:absolute; top:12px; left:50%; transform:translateX(-50%);
+      z-index:5; margin:0; backdrop-filter:blur(10px);
+      background:rgba(10,14,28,0.55); box-shadow:0 10px 40px rgba(0,0,0,0.4);
+    }
+    .mode-bar button.tab{ flex:none; padding:8px 16px; white-space:nowrap; }
+    .hint{ margin-top:8px; font-size:12.5px; color:var(--accent2); }
+
+    /* ===== Full-screen stage + slide-over controls + corner popup ===== */
+    .wrap{ display:block; position:relative; padding:0; }
+    .stage{ position:absolute; inset:0; height:auto; min-height:0; border-radius:0; }
+    .controls{
+      position:absolute; z-index:20; top:12px; left:12px; bottom:12px;
+      width:340px; max-width:calc(100% - 24px);
+      background:linear-gradient(180deg, rgba(22,26,50,0.90), rgba(14,18,36,0.88));
+      transition:transform .3s ease, opacity .3s ease;
+    }
+    .controls.closed{ transform:translateX(calc(-100% - 24px)); opacity:0; pointer-events:none; }
+
+    .top-actions{ position:absolute; top:12px; right:12px; z-index:8; display:flex; gap:8px; }
+    button.icon-btn{
+      width:42px; height:42px; padding:0; border-radius:12px; font-size:18px;
+      display:flex; align-items:center; justify-content:center;
+      background:rgba(10,14,28,0.55); border:1px solid rgba(255,255,255,0.14);
+      backdrop-filter:blur(10px); box-shadow:0 10px 40px rgba(0,0,0,0.4);
+    }
+
+    .ill-popup{
+      position:absolute; right:14px; bottom:14px; z-index:8; max-width:300px;
+      padding:12px 36px 12px 14px; border-radius:14px;
+      background:rgba(10,14,28,0.72); border:1px solid rgba(255,255,255,0.14);
+      backdrop-filter:blur(12px); box-shadow:0 18px 60px rgba(0,0,0,0.45);
+      font-size:13px; line-height:1.5; color:var(--muted);
+      opacity:0; transform:translateY(8px); pointer-events:none;
+      transition:opacity .3s ease, transform .3s ease;
+    }
+    .ill-popup.show{ opacity:1; transform:none; pointer-events:auto; }
+    .ill-popup b{ color:var(--text); font-size:14px; }
+    button.popup-x{
+      position:absolute; top:6px; right:6px; width:26px; height:26px; padding:0;
+      border-radius:8px; background:transparent; box-shadow:none;
+      font-size:18px; line-height:1; color:var(--muted);
+    }
+
+    @media (max-width: 900px){
+      .controls{ top:auto; left:12px; right:12px; bottom:12px; width:auto; max-width:none; max-height:52vh; }
+      .controls.closed{ transform:translateY(calc(100% + 24px)); }
+      .ill-popup{ left:12px; right:12px; bottom:auto; top:64px; max-width:none; }
+      .mode-bar{ left:12px; transform:none; }
+      .mode-bar button.tab{ padding:8px 10px; font-size:13px; }
+    }
+    select{ background:rgba(255,255,255,0.08); color:var(--text); border:1px solid rgba(255,255,255,0.14); border-radius:10px; padding:6px 8px; font:inherit; }
+    select option{ color:#111; }
+    .fade{ position:absolute; inset:0; z-index:7; background:#000; opacity:0; pointer-events:none; transition:opacity .5s ease; }
+    .fade.on{ opacity:0.92; }
+    @media (max-width:900px){ #fsBtn{ display:none; } button.icon-btn{ width:38px; height:38px; } .top-actions{ gap:6px; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="controls">
+      <div id="kaleidoPanel">
+      <h1>Interactive Kaleidoscope</h1>
+      <div class="small">
+        Drag on the canvas to “nudge” rotation. Use the big button to tap and instantly change the pattern.
+        (All effects are real-time in the canvas.)
+      </div>
+
+      <div class="row">
+        <label>Segments: <span id="segVal">16</span></label>
+        <input id="segments" type="range" min="6" max="48" step="1" value="16">
+      </div>
+
+      <div class="row">
+        <label>Mirror wedges: <span id="mirrorVal">On</span></label>
+        <input id="mirror" type="checkbox" checked>
+      </div>
+
+      <div class="row">
+        <label>Rotation speed: <span id="speedVal">0.35</span></label>
+        <input id="speed" type="range" min="-2" max="2" step="0.01" value="0.35">
+      </div>
+
+      <div class="row">
+        <label>Zoom: <span id="zoomVal">1.25</span></label>
+        <input id="zoom" type="range" min="0.7" max="2.4" step="0.01" value="1.25">
+      </div>
+
+      <div class="row">
+        <label>Illusion intensity: <span id="illuVal">0.75</span></label>
+        <input id="illusionIntensity" type="range" min="0" max="1" step="0.01" value="0.75">
+      </div>
+
+      <div class="row">
+        <label>Trails (afterglow): <span id="trailsVal">0.20</span></label>
+        <input id="trails" type="range" min="0" max="0.65" step="0.01" value="0.20">
+      </div>
+
+      <div class="row">
+        <label>Chromatic split: <span id="chromVal">0.35</span></label>
+        <input id="chromatic" type="range" min="0" max="1" step="0.01" value="0.35">
+      </div>
+
+      <div class="row">
+        <label>Vignette: <span id="vigVal">0.55</span></label>
+        <input id="vignette" type="range" min="0" max="1" step="0.01" value="0.55">
+      </div>
+
+      <div class="row">
+        <label>Posterize (stylize): <span id="posterVal">0.15</span></label>
+        <input id="posterize" type="range" min="0" max="0.9" step="0.01" value="0.15">
+      </div>
+
+      <div class="row">
+        <label>Warp (liquid feel): <span id="warpVal">0.55</span></label>
+        <input id="warp" type="range" min="0" max="1" step="0.01" value="0.55">
+      </div>
+
+      <div class="row">
+        <label>Auto “spark” sparkle: <span id="sparkVal">On</span></label>
+        <input id="sparkle" type="checkbox" checked>
+      </div>
+
+      <div class="btns">
+        <button id="randomize" type="button">Randomize</button>
+        <button id="toggleAnim" class="secondary" type="button">Pause</button>
+        <button id="howItWorks" class="secondary" type="button">How it works</button>
+      </div>
+
+      <div class="stat">
+        <b>Tip:</b> Tap the button to instantly generate a new kaleidoscope pattern.
+      </div>
+      </div><!-- /kaleidoPanel -->
+
+      <div id="illusionPanel" style="display:none;">
+        <h1>Illusion Lab</h1>
+        <div class="small">
+          Classic optical illusions, drawn live. Your eyes aren’t broken — this is how your visual system works.
+        </div>
+
+        <div class="btns" style="margin-top:0;">
+          <button id="randomIllusion" type="button">🎲 Random illusion</button>
+        </div>
+
+        <div class="btns" style="margin-top:8px;">
+          <button id="tripBtn" type="button">🌀 Trip mode</button>
+          <button id="linkBtn" type="button">🔗 Copy link</button>
+        </div>
+        <div id="illList" class="chips"></div>
+        <div class="small">Palette</div>
+        <div id="themeList" class="chips" style="margin-top:6px;"></div>
+        <div class="row">
+          <label for="audioSel">Music reactive</label>
+          <select id="audioSel"><option value="off">Off</option><option value="mic">Microphone</option><option value="demo">Demo beat</option></select>
+        </div>
+
+        <div class="row">
+          <label><span id="illParam">Strength</span>: <span id="illStrVal">0.50</span></label>
+          <input id="illStrength" type="range" min="0" max="1" step="0.01" value="0.5">
+        </div>
+        <div class="row">
+          <label for="autoReveal">Auto-reveal the trick</label>
+          <input id="autoReveal" type="checkbox" checked>
+        </div>
+        <div class="row">
+          <label for="autoShuffle">Auto-shuffle every 15s</label>
+          <input id="autoShuffle" type="checkbox">
+        </div>
+
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="tabs mode-bar">
+        <button class="tab active" type="button" data-mode="kaleido">Kaleidoscope</button>
+        <button class="tab" type="button" data-mode="illusions">✨ Illusions</button>
+      </div>
+      <div class="top-actions">
+        <button id="shotBtn" class="icon-btn" type="button" title="Save image">📷</button>
+        <button id="fsBtn" class="icon-btn" type="button" title="Fullscreen">⛶</button>
+        <button id="infoBtn" class="icon-btn" type="button" title="About this illusion" style="display:none">ⓘ</button>
+        <button id="panelToggle" class="icon-btn" type="button" title="Show / hide controls" aria-expanded="true">☰</button>
+      </div>
+      <div id="illPopup" class="ill-popup" role="status">
+        <button id="popupX" class="popup-x" type="button" aria-label="Close">&times;</button>
+        <div id="popupBody"></div>
+      </div>
+      <div id="fade" class="fade"></div>
+      <canvas id="c"></canvas>
+      <canvas id="ic" style="display:none"></canvas>
+
+      <!-- NEW: tap-to-change pattern -->
+      <div class="tap-overlay">
+        <div id="tapChange" class="tap-button" role="button" tabindex="0" aria-label="Tap to change kaleidoscope pattern">
+          <span class="dot"></span>
+          <span id="tapLabel">Tap to change pattern</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pop-up explanation modal -->
+  <div id="modalOverlay" class="modal-overlay" style="display:none;">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <h2 id="modalTitle">Kaleidoscope Illusions — How it’s happening</h2>
+        <button class="modal-close" id="modalClose" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div>
+          This kaleidoscope is built in layers:
+          <div style="margin-top:8px;">
+            <span class="pill">Wedge clipping</span>
+            <span class="pill">Mirror + rotate</span>
+            <span class="pill">Radial warp feel</span>
+            <span class="pill">Chromatic split</span>
+            <span class="pill">Trails</span>
+            <span class="pill">Posterize + vignette</span>
+          </div>
+        </div>
+
+        <div class="modal-grid">
+          <div class="tip">
+            <b>1) Wedges (symmetry engine)</b>
+            <br/>We split the circle into <b>N segments</b>. Each segment is clipped to a wedge around the center.
+          </div>
+          <div class="tip">
+            <b>2) Mirroring</b>
+            <br/>Alternating wedges flip to create reflection symmetry.
+          </div>
+          <div class="tip">
+            <b>3) Motion</b>
+            <br/>Base angle rotates continuously, and dragging changes the rotation offset.
+          </div>
+          <div class="tip">
+            <b>4) Illusions</b>
+            <br/>Trails, prism-like chromatic offsets, warp, stylizing (posterize), vignette depth, and sparkles.
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="checkbox-row">
+          <input id="dontShowAgain" type="checkbox" />
+          <label for="dontShowAgain">Don’t show this again</label>
+        </div>
+        <button id="modalOk" type="button">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d', { alpha: true });
+
+    const $ = (id) => document.getElementById(id);
+
+    // UI elements
+    const segEl = $('segments');
+    const mirrorEl = $('mirror');
+    const speedEl = $('speed');
+    const zoomEl = $('zoom');
+
+    const illusionIntensityEl = $('illusionIntensity');
+    const trailsEl = $('trails');
+    const chromaticEl = $('chromatic');
+    const vignetteEl = $('vignette');
+    const posterizeEl = $('posterize');
+    const warpEl = $('warp');
+    const sparkleEl = $('sparkle');
+
+    const segVal = $('segVal');
+    const mirrorVal = $('mirrorVal');
+    const speedVal = $('speedVal');
+    const zoomVal = $('zoomVal');
+    const illuVal = $('illuVal');
+    const trailsVal = $('trailsVal');
+    const chromVal = $('chromVal');
+    const vigVal = $('vigVal');
+    const posterVal = $('posterVal');
+    const warpVal = $('warpVal');
+    const sparkVal = $('sparkVal');
+
+    function syncLabels(){
+      segVal.textContent = segEl.value;
+      mirrorVal.textContent = mirrorEl.checked ? 'On' : 'Off';
+      speedVal.textContent = Number(speedEl.value).toFixed(2);
+      zoomVal.textContent = Number(zoomEl.value).toFixed(2);
+      illuVal.textContent = Number(illusionIntensityEl.value).toFixed(2);
+      trailsVal.textContent = Number(trailsEl.value).toFixed(2);
+      chromVal.textContent = Number(chromaticEl.value).toFixed(2);
+      vigVal.textContent = Number(vignetteEl.value).toFixed(2);
+      posterVal.textContent = Number(posterizeEl.value).toFixed(2);
+      warpVal.textContent = Number(warpEl.value).toFixed(2);
+      sparkVal.textContent = sparkleEl.checked ? 'On' : 'Off';
+    }
+
+    ['input','change'].forEach(evt => {
+      [segEl, mirrorEl, speedEl, zoomEl, illusionIntensityEl, trailsEl, chromaticEl, vignetteEl, posterizeEl, warpEl, sparkleEl]
+        .forEach(el => el.addEventListener(evt, syncLabels));
+    });
+    syncLabels();
+
+    // Modal
+    const modalOverlay = $('modalOverlay');
+    const modalClose = $('modalClose');
+    const modalOk = $('modalOk');
+    const dontShowAgain = $('dontShowAgain');
+
+    function showModal(){ modalOverlay.style.display = 'flex'; }
+    function hideModal(){ modalOverlay.style.display = 'none'; }
+
+    modalClose.addEventListener('click', hideModal);
+    modalOk.addEventListener('click', () => {
+      if(dontShowAgain.checked) localStorage.setItem('kaleidoscope_how_dontshow', '1');
+      hideModal();
+    });
+
+    $('howItWorks').addEventListener('click', showModal);
+    // Popup no longer opens automatically; use the "How it works" button.
+
+    // Source image
+    const srcImageUrl = 'https://images.unsplash.com/photo-1520975916090-3105956dac38?auto=format&fit=crop&w=1200&q=70';
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = srcImageUrl;
+
+    const off = document.createElement('canvas');
+    const offCtx = off.getContext('2d', { willReadFrequently: false });
+
+    let ready = false;
+    function fitOffscreen(){
+      const size = 1024;
+      off.width = size;
+      off.height = size;
+
+      offCtx.clearRect(0,0,size,size);
+
+      const iw = img.naturalWidth;
+      const ih = img.naturalHeight;
+      if(!iw || !ih) return;
+
+      const scale = Math.max(size / iw, size / ih);
+      const w = iw * scale;
+      const h = ih * scale;
+      const x = (size - w) / 2;
+      const y = (size - h) / 2;
+
+      offCtx.drawImage(img, x, y, w, h);
+    }
+
+    // Resize
+    function resize(){
+      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.scale(dpr, dpr);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    img.onload = () => {
+      fitOffscreen();
+      ready = true;
+      requestAnimationFrame(loop);
+    };
+
+    // Interaction: drag to nudge rotation
+    let angleOffset = 0;
+    let anim = true;
+
+    let drag = { active:false, x:0, y:0 };
+    canvas.addEventListener('pointerdown', (e)=>{
+      drag.active = true;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e)=>{
+      if(!drag.active) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      angleOffset += dx * 0.0025 + dy * 0.0008;
+    });
+    canvas.addEventListener('pointerup', ()=> { drag.active = false; });
+
+    // Helpers: visuals
+    function applyVignette(cx, cy, R, amount){
+      amount = Math.max(0, Math.min(1, amount));
+      if(amount <= 0.001) return;
+
+      const g = ctx.createRadialGradient(cx, cy, R*0.12, cx, cy, R);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, `rgba(0,0,0,${0.65 * amount})`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    function posterize(amount){
+      amount = Math.max(0, Math.min(1, amount));
+      if(amount <= 0.001) return;
+
+      const steps = Math.max(3, Math.round(6 + amount * 10));
+      const alpha = 0.06 + amount * 0.10;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'overlay';
+      for(let i=0;i<steps;i++){
+        const t = i/(steps-1);
+        ctx.globalAlpha = alpha * (0.35 + 0.65*Math.sin(t*Math.PI));
+        ctx.fillStyle = `hsl(${(t*260 + performance.now()*0.02) % 360}, 90%, ${25 + t*40}%)`;
+        const y = (performance.now()*0.02 + i*9) % canvas.height;
+        ctx.fillRect(0, y, canvas.width, 6);
+      }
+      ctx.restore();
+    }
+
+    function chromaticSplit(cx, cy, amount, drawFn){
+      amount = Math.max(0, Math.min(1, amount));
+      if(amount <= 0.001){
+        drawFn();
+        return;
+      }
+
+      const shift = (6 + amount*16) * 0.25;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+
+      drawFn({ tint: 'red', dx: -shift, dy: 0 });
+      drawFn({ tint: 'green', dx: shift*0.4, dy: -shift*0.2 });
+      drawFn({ tint: 'blue', dx: 0, dy: shift });
+
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = 0.35 * amount;
+      drawFn({ tint: 'center', dx: 0, dy: 0 });
+
+      ctx.restore();
+    }
+
+    // Kaleidoscope rendering
+    function drawBase(sceneOpts = {}){
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const cx = w / 2;
+      const cy = h / 2;
+      const R = Math.min(w, h) * 0.46;
+
+      const segments = Number(segEl.value);
+      const mirror = mirrorEl.checked;
+      const speed = Number(speedEl.value);
+      const zoom = Number(zoomEl.value);
+
+      const intensity = Number(illusionIntensityEl.value);
+      const warp = Number(warpEl.value);
+      const sparkle = sparkleEl.checked;
+
+      const t = performance.now() * 0.001;
+      const baseAngle = t * speed + angleOffset;
+
+      const dx = sceneOpts.dx || 0;
+      const dy = sceneOpts.dy || 0;
+
+      ctx.save();
+      ctx.translate(dx, dy);
+
+      // wedge radius "warp feel"
+      const wedge = (Math.PI * 2) / segments;
+
+      for(let i=0; i<segments; i++){
+        const a0 = baseAngle + i * wedge;
+        const a1 = a0 + wedge;
+        const mid = (a0 + a1) / 2;
+
+        const liquid = warp * intensity;
+        const rJitter = (Math.sin(mid*2 + t*1.7 + i*0.35) * 0.10 + Math.cos(mid*3 + t*1.2) * 0.06) * liquid;
+        const localR = R * (1 + rJitter);
+
+        const flip = mirror ? (i % 2 === 1) : false;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, localR, a0, a1);
+        ctx.closePath();
+        ctx.clip();
+
+        ctx.translate(cx, cy);
+        ctx.rotate(mid - Math.PI/2);
+        if(flip) ctx.scale(-1, 1);
+
+        const localSpin =
+          (Math.sin(t * 0.9 + i * 0.35) * 0.18 +
+           Math.cos(t * 0.55 + i * 0.12) * 0.10) * (0.35 + intensity);
+        ctx.rotate(localSpin);
+
+        const size = Math.min(w, h) * 0.92;
+        const drawSize = size * zoom * (1 + warp * 0.06 * Math.sin(t*1.6 + i*0.2));
+
+        ctx.drawImage(off, -drawSize/2, -drawSize/2, drawSize, drawSize);
+
+        // Additional illusion: streak fold
+        if(intensity > 0.02){
+          ctx.globalCompositeOperation = 'screen';
+          ctx.globalAlpha = 0.08 + 0.12*intensity;
+          const streak = 0.6 + 0.4*Math.sin(t*1.2 + i*0.25);
+          ctx.rotate(streak * 0.04);
+          ctx.scale(1 + 0.01*intensity, 1 - 0.01*intensity);
+          ctx.drawImage(off, -drawSize/2, -drawSize/2, drawSize, drawSize);
+          ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'source-over';
+        }
+
+        // Sparkles
+        if(sparkle && intensity > 0.15){
+          const sparkCount = Math.round(2 + intensity*8);
+          for(let k=0;k<sparkCount;k++){
+            const s = (k+1)/(sparkCount+1);
+            const pr = localR * (0.15 + s*0.75);
+            const ang = (a0 + (a1-a0)*(s)) - mid;
+
+            const sx = Math.cos(ang) * pr;
+            const sy = Math.sin(ang) * pr;
+
+            const tw = 0.6 + 0.4*Math.abs(Math.sin(t*2 + i*0.2 + k*1.7));
+            const alpha = 0.03 + tw * 0.10 * intensity;
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            const hue = (i/segments)*220 + (t*20)%60;
+            ctx.fillStyle = `hsla(${hue}, 100%, 70%, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 0.6 + 1.6*intensity*tw, 0, Math.PI*2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // Chromatic tint pass (used by chromaticSplit wrapper)
+        if(sceneOpts && sceneOpts.tint && sceneOpts.tint !== 'center'){
+          ctx.globalCompositeOperation = 'source-atop';
+          ctx.globalAlpha = 0.55;
+          if(sceneOpts.tint === 'red') ctx.fillStyle = 'rgba(255,60,60,1)';
+          if(sceneOpts.tint === 'green') ctx.fillStyle = 'rgba(60,255,160,1)';
+          if(sceneOpts.tint === 'blue') ctx.fillStyle = 'rgba(80,140,255,1)';
+          ctx.fillRect(-drawSize/2, -drawSize/2, drawSize, drawSize);
+          ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'source-over';
+        }
+
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function render(now){
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+
+      const trails = Number(trailsEl.value);
+      if(trails > 0.001){
+        ctx.fillStyle = `rgba(0,0,0,${Math.max(0.01, trails)})`;
+        ctx.fillRect(0,0,w,h);
+      }else{
+        ctx.clearRect(0,0,w,h);
+      }
+
+      const cx = w/2, cy = h/2, R = Math.min(w,h)*0.46;
+
+      const chrom = Number(chromaticEl.value);
+      const vig = Number(vignetteEl.value);
+      const poster = Number(posterizeEl.value);
+      const intensity = Number(illusionIntensityEl.value);
+
+      chromaticSplit(cx, cy, chrom * intensity, (opts) => drawBase(opts || {}));
+
+      applyVignette(cx, cy, R, vig * (0.6 + 0.4*intensity));
+      posterize(poster);
+
+      if(intensity > 0.05){
+        ctx.save();
+        ctx.globalAlpha = 0.05 + intensity*0.06;
+        ctx.globalCompositeOperation = 'overlay';
+        const grain = 1400;
+        for(let i=0;i<grain;i++){
+          const x = Math.random()*w;
+          const y = Math.random()*h;
+          const s = Math.random()*1.2;
+          const a = Math.random()*0.9;
+          ctx.fillStyle = `rgba(255,255,255,${a*0.35})`;
+          ctx.fillRect(x,y,s,s);
+        }
+        ctx.restore();
+      }
+    }
+
+    function loop(now){
+      if(anim && mode === 'kaleido') render(now);
+      requestAnimationFrame(loop);
+    }
+
+    // Randomizer (used by buttons + tap)
+    function randomizePattern(){
+      angleOffset += (Math.random() - 0.5) * 2.8;
+
+      const seg = Number(segEl.value);
+      segEl.value = String(Math.max(6, Math.min(48, seg + (Math.random() < 0.5 ? -2 : 2))));
+
+      speedEl.value = String(Math.max(-2, Math.min(2, Number(speedEl.value) + (Math.random()-0.5)*0.65)));
+      zoomEl.value  = String(Math.max(0.7, Math.min(2.4, Number(zoomEl.value) + (Math.random()-0.5)*0.5)));
+
+      mirrorEl.checked = Math.random() > 0.35;
+
+      illusionIntensityEl.value = String(Math.max(0, Math.min(1, Number(illusionIntensityEl.value) + (Math.random()-0.5)*0.25)));
+      trailsEl.value = String(Math.max(0, Math.min(0.65, Number(trailsEl.value) + (Math.random()-0.5)*0.25)));
+      chromaticEl.value = String(Math.max(0, Math.min(1, Number(chromaticEl.value) + (Math.random()-0.5)*0.25)));
+      vignetteEl.value = String(Math.max(0, Math.min(1, Number(vignetteEl.value) + (Math.random()-0.5)*0.25)));
+      posterizeEl.value = String(Math.max(0, Math.min(0.9, Number(posterizeEl.value) + (Math.random()-0.5)*0.2)));
+      warpEl.value = String(Math.max(0, Math.min(1, Number(warpEl.value) + (Math.random()-0.5)*0.3)));
+
+      sparkleEl.checked = Math.random() > 0.25;
+
+      syncLabels();
+    }
+
+    // Buttons
+    $('randomize').addEventListener('click', randomizePattern);
+
+    $('toggleAnim').addEventListener('click', (e)=>{
+      anim = !anim;
+      e.target.textContent = anim ? 'Pause' : 'Play';
+    });
+
+    // Tap button: changes pattern in whichever mode is active
+    const tapChange = $('tapChange');
+    function tapAction(){ if(mode === 'kaleido') randomizePattern(); else randomIllusion(); }
+    tapChange.addEventListener('click', (e) => { e.preventDefault(); tapAction(); });
+    tapChange.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapAction(); }
+    });
+
+    // =====================================================
+    // ILLUSION LAB
+    // =====================================================
+    const ic = $('ic');
+    const ictx = ic.getContext('2d');
+    var mode = 'kaleido';
+    let needClear = true;
+    const PT = { x:0, y:0, last:-1e9, sx:0, sy:0, init:false };
+
+    // Palettes
+    const THEMES = [
+      {name:'Neon',b:0,span:1,sat:100,ph:[0,2.1,4.2]},
+      {name:'Sunset',b:320,span:0.2,sat:100,ph:[0,0.7,1.6]},
+      {name:'Ocean',b:165,span:0.3,sat:95,ph:[3.4,4.4,0]},
+      {name:'Forest',b:70,span:0.3,sat:90,ph:[2.2,0,3.6]},
+      {name:'Mono',b:0,span:0,sat:0,ph:[0,0,0]}
+    ];
+    let TH = THEMES[0], themeIdx = 0;
+    const hs = (h,l,a=1) => `hsla(${(((TH.b + (((h%360)+360)%360)*TH.span)%360)+360)%360},${TH.sat}%,${l}%,${a})`;
+
+    // Music reactivity (microphone or built-in beat)
+    const AU = {
+      ctx:null, an:null, buf:null, lv:0, timer:null, stream:null,
+      stop(){
+        clearInterval(this.timer); this.timer = null;
+        if(this.stream){ this.stream.getTracks().forEach(t => t.stop()); this.stream = null; }
+        if(this.an){ try{ this.an.disconnect(); }catch(e){} this.an = null; }
+        this.lv = 0;
+      },
+      async set(m){
+        this.stop(); if(m === 'off') return;
+        this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+        await this.ctx.resume();
+        this.an = this.ctx.createAnalyser(); this.an.fftSize = 256; this.buf = new Uint8Array(this.an.frequencyBinCount);
+        if(m === 'mic'){
+          try{ this.stream = await navigator.mediaDevices.getUserMedia({audio:true}); this.ctx.createMediaStreamSource(this.stream).connect(this.an); }
+          catch(e){ this.stop(); $('audioSel').value = 'off'; alert('Microphone access was not available.'); }
+        } else {
+          this.an.connect(this.ctx.destination);
+          let n = 0; this.timer = setInterval(() => this.kick(n++ % 4 === 0 ? 1 : 0.65), 500);
+        }
+      },
+      kick(v){
+        const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+        o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(45,t+0.16);
+        g.gain.setValueAtTime(0.5*v,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.22);
+        o.connect(g); g.connect(this.an); o.start(t); o.stop(t+0.25);
+      },
+      level(){
+        if(!this.an) return 0;
+        this.an.getByteFrequencyData(this.buf);
+        let sum = 0; for(let i=0;i<8;i++) sum += this.buf[i];
+        this.lv = Math.max(Math.min(1,sum/8/200), this.lv*0.9);
+        return this.lv;
+      }
+    };
+
+    // Corner popup for the explanation
+    const popup = $('illPopup'), popupBody = $('popupBody');
+    let popupTimer = null, trip = null;
+    function hidePopup(){ clearTimeout(popupTimer); popup.classList.remove('show'); }
+    // On phones the description only opens when the person taps the ⓘ button
+    function showPopup(manual){
+      if(mode !== 'illusions' || trip) return;
+      if(!manual && window.innerWidth <= 900) return;
+      popup.classList.add('show');
+      clearTimeout(popupTimer);
+      popupTimer = setTimeout(hidePopup, 14000);
+    }
+    $('popupX').addEventListener('click', hidePopup);
+    $('infoBtn').addEventListener('click', () => popup.classList.contains('show') ? hidePopup() : showPopup(true));
+
+    // Slide-over controls panel
+    const panel = document.querySelector('.controls'), panelToggle = $('panelToggle');
+    function setPanel(open){
+      panel.classList.toggle('closed', !open);
+      panelToggle.setAttribute('aria-expanded', String(open));
+      panelToggle.textContent = open ? '✕' : '☰';
+    }
+    panelToggle.addEventListener('click', () => setPanel(panel.classList.contains('closed')));
+    document.addEventListener('keydown', (e) => {
+      if(e.key === 'Escape' && !panel.classList.contains('closed') && modalOverlay.style.display === 'none') setPanel(false);
+    });
+    setPanel(window.innerWidth > 900);
+
+    function icResize(){
+      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      const r = ic.getBoundingClientRect();
+      ic.width = Math.floor(r.width * dpr);
+      ic.height = Math.floor(r.height * dpr);
+      ictx.setTransform(dpr,0,0,dpr,0,0);
+      needClear = true;
+    }
+    window.addEventListener('resize', () => { if(mode === 'illusions') icResize(); });
+
+    const R_ = (c,x,y,w,h,col) => { c.fillStyle = col; c.fillRect(x,y,w,h); };
+    const C_ = (c,x,y,r,col) => { c.fillStyle = col; c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.fill(); };
+    const L_ = (c,x1,y1,x2,y2,col,lw) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); };
+    const cyan = (a) => `rgba(34,211,238,${a})`;
+
+    const ILLUSIONS = [
+      {
+        name:'Mirror Draw', param:'Symmetry', interactive:true, trail:0.018,
+        desc:'Draw with your mouse or finger and every stroke is mirrored around the center like a living kaleidoscope. Hold down for thicker strokes.',
+        draw(c,w,h,t,s,rev,P){
+          const n = Math.round(3 + s*9), cx = w/2, cy = h/2, pv = this.pv || [P.x,P.y];
+          this.pv = [P.x,P.y];
+          c.save(); c.translate(cx,cy); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+          c.lineWidth = (P.down ? 7 : 3) + P.a*6;
+          for(let i=0;i<n;i++) for(const f of [1,-1]){
+            c.save(); c.rotate(i*2*Math.PI/n); c.scale(1,f);
+            c.strokeStyle = hs(t*60 + i*360/n,60,0.9);
+            c.beginPath(); c.moveTo(pv[0]-cx,pv[1]-cy); c.lineTo(P.x-cx,P.y-cy); c.stroke(); c.restore();
+          }
+          c.restore();
+        }
+      },
+      {
+        name:'Fireflies', param:'Flock size', interactive:true, trail:0.16,
+        desc:'A flock of glowing fireflies chases your cursor and swarms around it. Hold down and they scatter.',
+        draw(c,w,h,t,s,rev,P){
+          const n = 60 + Math.round(s*140);
+          if(!this.b || this.b.length !== n) this.b = Array.from({length:n},() => ({x:Math.random()*w,y:Math.random()*h,vx:Math.random()-0.5,vy:Math.random()-0.5}));
+          const B = this.b, dir = P.down ? -1 : 1, m = 3 + P.a*3;
+          c.save(); c.globalCompositeOperation = 'lighter';
+          for(let i=0;i<n;i++){
+            const o = B[i], sx = P.x - o.x, sy = P.y - o.y, d = Math.hypot(sx,sy) + 1, q = B[(i*7+13) % n];
+            o.vx += dir*sx/d*0.12 + (Math.random()-0.5)*0.25 + (q.vx-o.vx)*0.03;
+            o.vy += dir*sy/d*0.12 + (Math.random()-0.5)*0.25 + (q.vy-o.vy)*0.03;
+            const sp = Math.hypot(o.vx,o.vy); if(sp > m){ o.vx *= m/sp; o.vy *= m/sp; }
+            o.x = (o.x + o.vx + w) % w; o.y = (o.y + o.vy + h) % h;
+            C_(c,o.x,o.y,6,hs(i*7 + t*30,60,0.12)); C_(c,o.x,o.y,2.2,hs(i*7 + t*30,70,0.95));
+          }
+          c.restore();
+        }
+      },
+      {
+        name:'Hypnotic Tunnel', param:'Twist', interactive:true,
+        desc:'Glowing frames rush toward you and twist as they come. Your brain reads a flat drawing as an endless tunnel, and you may feel pulled forward. Hold down to speed up.',
+        draw(c,w,h,t,s,rev,P){
+          const u = Math.max(w,h), N = 22;
+          this.z = (this.z || 0) + (P.down ? 0.06 : 0.015) + P.a*0.08;
+          c.save(); c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round';
+          for(let k=0;k<N;k++){
+            const z = ((k + this.z) % N) / N;
+            const size = Math.pow(z,2.3)*u*1.3 + 4;
+            const cx = P.x + (w/2 - P.x)*z, cy = P.y + (h/2 - P.y)*z;
+            c.save(); c.translate(cx,cy); c.rotate(z*(0.2+s*2.4)*3 + t*0.25);
+            c.strokeStyle = hs(z*540 + t*40,60,Math.min(1,z*6)*0.9);
+            c.lineWidth = 1 + z*9;
+            c.strokeRect(-size/2,-size/2,size,size);
+            c.restore();
+          }
+          c.restore();
+        }
+      },
+      {
+        name:'Spirograph Trails', param:'Loop density', interactive:true, trail:0.045,
+        desc:'A glowing pen traces looping rose patterns around your cursor. Move around and the curves smear into colorful ribbons.',
+        draw(c,w,h,t,s,rev,P){
+          const u = Math.min(w,h), R = u*0.3, k = 0.18 + 0.5*s, r = R*k, d = r*1.25, q = (R-r)/r;
+          const pos = (th) => [P.x + (R-r)*Math.cos(th) + d*Math.cos(q*th), P.y + (R-r)*Math.sin(th) - d*Math.sin(q*th)];
+          const th1 = t*2.4; let th0 = this.th === undefined ? th1 - 0.03 : this.th;
+          if(th1 - th0 > 0.5) th0 = th1 - 0.03;
+          this.th = th1;
+          c.save(); c.globalCompositeOperation = 'lighter'; c.lineWidth = 2.2; c.lineCap = 'round';
+          let a = pos(th0);
+          for(let i=1;i<=10;i++){
+            const th = th0 + (th1-th0)*i/10, b = pos(th);
+            L_(c,a[0],a[1],b[0],b[1],hs(th*25,60),2.2);
+            a = b;
+          }
+          c.restore();
+        }
+      },
+      {
+        name:'Moiré Rings', param:'Ring spacing', interactive:true,
+        desc:'Two sets of plain concentric circles. Where they overlap, ghostly curved bands appear that are not drawn anywhere. Move the pink rings and watch the pattern sweep.',
+        draw(c,w,h,t,s,rev,P){
+          const sp = 8 + 14*s + P.a*10, maxR = Math.hypot(w,h);
+          c.save(); c.globalCompositeOperation = 'lighter'; c.lineWidth = 2;
+          const rings = (x,y,col) => {
+            c.strokeStyle = col; c.beginPath();
+            for(let r=(t*8)%sp + 1; r<maxR; r+=sp){ c.moveTo(x+r,y); c.arc(x,y,r,0,Math.PI*2); }
+            c.stroke();
+          };
+          rings(w/2,h/2,hs(180,60,0.85));
+          rings(P.x,P.y,hs(320,60,0.85));
+          c.restore();
+        }
+      },
+      {
+        name:'Ripple Dots', param:'Wave length', interactive:true,
+        desc:'A grid of dots that swell and shrink in waves rolling out from your cursor. The still grid seems to breathe and pulse in 3D.',
+        draw(c,w,h,t,s,rev,P){
+          const sp = Math.max(18, Math.min(w,h)/18), f = 0.012 + 0.03*s, amp = (P.down ? 1 : 0.8) + P.a*0.5;
+          for(let y=sp/2; y<h; y+=sp) for(let x=sp/2; x<w; x+=sp){
+            const d = Math.hypot(x-P.x,y-P.y), v = Math.sin(d*f - t*3.2);
+            C_(c,x,y,sp*0.5*(0.12 + 0.88*(0.5+0.5*v))*amp,hs(d*0.35 + t*40,50+20*v));
+          }
+        }
+      },
+      {
+        name:'Color Vortex', param:'Swirl speed', interactive:true, trail:0.14,
+        desc:'Hundreds of lights spiral around your cursor, faster near the center. Hold down to pull them in tight.',
+        draw(c,w,h,t,s,rev,P){
+          const u = Math.min(w,h), n = 380, spin = 0.4 + 1.6*s;
+          c.save(); c.globalCompositeOperation = 'lighter';
+          for(let i=0;i<n;i++){
+            const h1 = Math.abs(Math.sin(i*12.9898)*43758.5453) % 1, h2 = Math.abs(Math.sin(i*78.233)*12345.678) % 1;
+            const r0 = (0.05 + h1*0.55)*u*(P.down ? 0.6 : 1)*(1 - P.a*0.35);
+            const a = h2*6.2832 + t*spin*(1.2/(0.3+h1));
+            const r = r0*(1 + 0.18*Math.sin(t*1.3 + i));
+            C_(c,P.x + Math.cos(a)*r,P.y + Math.sin(a)*r*0.82,1.8,hs(a*28.6 + t*30,60,0.9));
+          }
+          c.restore();
+        }
+      },
+      {
+        name:'Liquid Plasma', param:'Ripple size', interactive:true,
+        desc:'Overlapping waves of color melt into each other, with one ripple centered on your cursor. It is one of the oldest demoscene effects, and still mesmerizing.',
+        draw(c,w,h,t,s,rev,P){
+          const pw = 96, ph = Math.max(24, Math.round(pw*h/w));
+          if(!this.cv) this.cv = document.createElement('canvas');
+          const pc = this.cv.getContext('2d');
+          if(this.cv.width !== pw || this.cv.height !== ph){ this.cv.width = pw; this.cv.height = ph; this.id = pc.createImageData(pw,ph); }
+          const d = this.id.data, f = 0.08 + 0.2*s, px = P.x/w*pw, py = P.y/h*ph;
+          let o = 0;
+          for(let y=0;y<ph;y++) for(let x=0;x<pw;x++){
+            const v = Math.sin(x*f + t) + Math.sin(y*f*1.3 - t*1.2) + Math.sin((x+y)*f*0.7 + t*0.8) + Math.sin(Math.hypot(x-px,y-py)*f*1.6 - t*2.2);
+            d[o++] = 128 + 127*Math.cos(v*1.6 + TH.ph[0]); d[o++] = 128 + 127*Math.cos(v*1.6 + TH.ph[1]); d[o++] = 128 + 127*Math.cos(v*1.6 + TH.ph[2]); d[o++] = 255;
+          }
+          pc.putImageData(this.id,0,0);
+          c.imageSmoothingEnabled = true; c.drawImage(this.cv,0,0,w,h);
+        }
+      },
+      {
+        name:'Café Wall', param:'Row shift', reveal:true,
+        desc:'Every horizontal line here is perfectly straight and parallel, yet the offset black and white tiles make them look like tilted wedges.',
+        draw(c,w,h,t,s,rev){
+          const S = Math.min(w,h)*0.9, x0 = (w-S)/2, y0 = (h-S)/2, n = 8, tile = S/n, off = tile*s;
+          c.save(); c.beginPath(); c.rect(x0,y0,S,S); c.clip();
+          for(let r=0;r<n;r++){
+            const y = y0 + r*tile, sh = (r%2)*off;
+            R_(c,x0,y,S,tile,'#f2f2f2');
+            for(let k=-2;k<=n+1;k+=2) R_(c,x0+k*tile+sh,y,tile,tile,'#111');
+          }
+          for(let r=0;r<=n;r++) L_(c,x0,y0+r*tile,x0+S,y0+r*tile, rev>0.02 ? cyan(0.35+0.65*rev) : '#8a8a8a', 3);
+          c.restore();
+        }
+      },
+      {
+        name:'Hermann Grid', param:'Gap width', reveal:true,
+        desc:'Faint gray dots flicker at the white crossings you are not looking at directly. Nothing is drawn there; it comes from how your visual system processes contrast.',
+        draw(c,w,h,t,s,rev){
+          const S = Math.min(w,h)*0.9, x0 = (w-S)/2, y0 = (h-S)/2, n = 7, cell = S/n, gap = cell*(0.14+0.26*s);
+          R_(c,x0,y0,S,S,'#f2f2f2');
+          for(let i=0;i<n;i++) for(let j=0;j<n;j++) R_(c,x0+i*cell+gap/2,y0+j*cell+gap/2,cell-gap,cell-gap,'#0b0b0b');
+          if(rev>0.02) for(let i=1;i<n;i++) for(let j=1;j<n;j++) C_(c,x0+i*cell,y0+j*cell,gap*0.32,`rgba(255,70,100,${rev})`);
+        }
+      },
+      {
+        name:'Lilac Chaser', param:'Speed', reveal:false,
+        desc:'Stare at the cross for about 20 seconds. A gap seems to run around the ring, a green dot appears (an afterimage), and the pink discs may vanish entirely.',
+        draw(c,w,h,t,s){
+          R_(c,0,0,w,h,'#9a9a9a');
+          const R = Math.min(w,h)*0.33, n = 12, hide = Math.floor(t*(4+8*s)) % n, dr = R*0.3;
+          for(let i=0;i<n;i++){
+            if(i === hide) continue;
+            const a = i/n*Math.PI*2 - Math.PI/2, x = w/2 + Math.cos(a)*R, y = h/2 + Math.sin(a)*R;
+            const g = c.createRadialGradient(x,y,0,x,y,dr);
+            g.addColorStop(0,'rgba(236,120,214,1)'); g.addColorStop(0.55,'rgba(236,120,214,0.9)'); g.addColorStop(1,'rgba(236,120,214,0)');
+            c.fillStyle = g; c.beginPath(); c.arc(x,y,dr,0,Math.PI*2); c.fill();
+          }
+          L_(c,w/2-9,h/2,w/2+9,h/2,'#111',3); L_(c,w/2,h/2-9,w/2,h/2+9,'#111',3);
+        }
+      },
+      {
+        name:'Spinning Spiral', param:'Spin speed', reveal:false,
+        desc:'Stare at the center for 20–30 seconds, then look at your hand or a friend’s face. Still things seem to swell or shrink the opposite way (the motion aftereffect).',
+        draw(c,w,h,t,s){
+          const Rr = Math.min(w,h)*0.46, turns = 7, pitch = Rr/turns;
+          c.save(); c.translate(w/2,h/2); c.beginPath(); c.arc(0,0,Rr,0,Math.PI*2); c.clip();
+          R_(c,-Rr,-Rr,Rr*2,Rr*2,'#f4f4f4');
+          c.rotate(t*(0.25+s*1.1));
+          c.strokeStyle = '#0a0a0a'; c.lineWidth = pitch*0.5; c.lineJoin = 'round'; c.beginPath();
+          for(let th=0; th<=turns*2*Math.PI+6; th+=0.06){
+            const r = th/(2*Math.PI)*pitch, x = Math.cos(th)*r, y = Math.sin(th)*r;
+            if(th === 0) c.moveTo(x,y); else c.lineTo(x,y);
+          }
+          c.stroke(); c.restore();
+        }
+      },
+      {
+        name:'Ebbinghaus Circles', param:'Surround contrast', reveal:true,
+        desc:'The two orange circles are exactly the same size. The one ringed by big circles looks smaller than the one ringed by tiny circles.',
+        draw(c,w,h,t,s,rev){
+          const horiz = w >= h*0.9;
+          const A = horiz ? [w*0.27,h/2] : [w/2,h*0.27], B = horiz ? [w*0.73,h/2] : [w/2,h*0.73];
+          const r0 = horiz ? Math.min(h*0.09,w*0.052) : Math.min(w*0.09,h*0.052);
+          const u = Math.min(w,h), rb = r0*(1.1+0.6*s), rs = r0*(0.55-0.25*s);
+          const ring = (p,n,rr) => {
+            const d = Math.max(r0+rr+u*0.018, rr/Math.sin(Math.PI/n)*0.95);
+            for(let i=0;i<n;i++){ const a = i/n*Math.PI*2; C_(c,p[0]+Math.cos(a)*d,p[1]+Math.sin(a)*d,rr,'#4aa3ff'); }
+          };
+          ring(A,6,rb); ring(B,8,rs);
+          C_(c,A[0],A[1],r0,'#ff9f43'); C_(c,B[0],B[1],r0,'#ff9f43');
+          if(rev>0.02){
+            c.save(); c.setLineDash([6,5]); c.strokeStyle = `rgba(255,255,255,${rev})`; c.lineWidth = 2.5;
+            [A,B].forEach(p => { c.beginPath(); c.arc(p[0],p[1],r0+4,0,Math.PI*2); c.stroke(); });
+            c.restore();
+          }
+        }
+      },
+      {
+        name:'Zöllner Lines', param:'Hatch angle', reveal:true,
+        desc:'The long white lines are all parallel. The slanted hatch marks trick your brain into seeing them lean toward and away from each other.',
+        draw(c,w,h,t,s,rev){
+          const u = Math.min(w,h), rows = 6, gap = u*0.14, x1 = w*0.08, x2 = w*0.92;
+          const ang = (18+40*s)*Math.PI/180, len = gap*0.36, sp = Math.max(14,u*0.05), shift = (t*15) % sp;
+          for(let r=0;r<rows;r++){
+            const y = h/2 + (r-(rows-1)/2)*gap, dir = r%2 ? 1 : -1;
+            for(let x=x1+shift; x<x2; x+=sp)
+              L_(c,x-Math.sin(ang)*dir*len,y-Math.cos(ang)*len,x+Math.sin(ang)*dir*len,y+Math.cos(ang)*len,'#22D3EE',3);
+            L_(c,x1,y,x2,y,'#f0f0f8',5);
+          }
+          if(rev>0.02){
+            const yt = h/2 - (rows/2)*gap, yb = h/2 + (rows/2)*gap;
+            [x1,(x1+x2)/2,x2].forEach(x => L_(c,x,yt,x,yb,`rgba(255,255,255,${0.55*rev})`,1.5));
+          }
+        }
+      },
+      {
+        name:'Ouchi Illusion', param:'Shimmer', reveal:false,
+        desc:'The central disc seems to float and shimmer on its own, even though it is one flat image. The gentle drift (or your own eye movements) makes it pop.',
+        draw(c,w,h,t,s){
+          const S = Math.min(w,h)*0.9, x0 = (w-S)/2, y0 = (h-S)/2, a = S/12, b = S/36, amp = S*0.012*(0.3+s*1.4);
+          const pat = (cw,ch,cols,rows) => {
+            for(let i=-1;i<=cols;i++) for(let j=-1;j<=rows;j++)
+              if((((i+j)%2)+2)%2 === 0) R_(c,x0+i*cw,y0+j*ch,cw,ch,'#0b0b0b');
+          };
+          c.save(); c.beginPath(); c.rect(x0,y0,S,S); c.clip();
+          c.translate(Math.sin(t*1.6)*amp, Math.cos(t*1.1)*amp);
+          R_(c,x0-S*0.1,y0-S*0.1,S*1.2,S*1.2,'#f4f4f4');
+          pat(a,b,12,36);
+          c.save(); c.beginPath(); c.arc(w/2,h/2,S*0.27,0,Math.PI*2); c.clip();
+          R_(c,x0-S*0.1,y0-S*0.1,S*1.2,S*1.2,'#f4f4f4');
+          pat(b,a,36,12);
+          c.restore(); c.restore();
+        }
+      },
+      {
+        name:'Simultaneous Contrast', param:'Background spread', reveal:true,
+        desc:'Every small square is the exact same gray. On a dark backdrop it looks bright; on a light one it looks dark. The middle one even seems to vanish.',
+        draw(c,w,h,t,s,rev){
+          const n = 7, W = w*0.88, x0 = (w-W)/2, bw = W/n, bh = Math.min(h*0.5,bw*3), y = h/2 - bh/2, sq = bw*0.46, half = 40+88*s;
+          for(let i=0;i<n;i++){ const v = Math.round(128 + (i/(n-1)-0.5)*2*half); R_(c,x0+i*bw,y,bw,bh,`rgb(${v},${v},${v})`); }
+          if(rev>0.02) R_(c,x0+bw/2,h/2-sq*0.18*rev,W-bw,sq*0.36*rev,'#808080');
+          for(let i=0;i<n;i++) R_(c,x0+i*bw+(bw-sq)/2,h/2-sq/2,sq,sq,'#808080');
+        }
+      },
+      {
+        name:'Müller-Lyer', param:'Fin angle', reveal:true,
+        desc:'Both horizontal lines are the same length. Fins pointing inward make a line look shorter; fins pointing outward make it look longer.',
+        draw(c,w,h,t,s,rev){
+          const u = Math.min(w,h), L = u*0.55, cx = w/2, ys = [h/2-u*0.13, h/2+u*0.13], f = L*0.17, a = (15+35*s)*Math.PI/180;
+          ys.forEach((y,k) => {
+            L_(c,cx-L/2,y,cx+L/2,y,'#f0f0f8',4);
+            const d = k === 0 ? 1 : -1;
+            [-1,1].forEach(side => {
+              const xe = cx + side*L/2;
+              [-1,1].forEach(v => L_(c,xe,y,xe - side*d*f*Math.cos(a),y + v*f*Math.sin(a),'#a78bfa',4));
+            });
+          });
+          if(rev>0.02){
+            c.save(); c.setLineDash([5,5]);
+            [cx-L/2,cx+L/2].forEach(x => L_(c,x,ys[0]-f,x,ys[1]+f,cyan(0.9*rev),2));
+            c.restore();
+          }
+        }
+      }
+    ];
+
+    // State + UI
+    let cur = 0, ill = 0.5, shownAt = performance.now(), pressing = false, revealVal = 0, illInit = false;
+    const illList = $('illList'), illStrength = $('illStrength');
+
+    ILLUSIONS.forEach((il,i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = il.name;
+      b.addEventListener('click', () => selectIllusion(i,false));
+      illList.appendChild(b);
+    });
+
+    function selectIllusion(i, randomizeStrength){
+      cur = i; shownAt = performance.now(); revealVal = 0; needClear = true;
+      ILLUSIONS.forEach(x => { delete x.th; delete x.pv; delete x.b; });
+      if(randomizeStrength) ill = 0.25 + Math.random()*0.65;
+      illStrength.value = String(ill);
+      const il = ILLUSIONS[i];
+      $('illParam').textContent = il.param;
+      $('illStrVal').textContent = Number(ill).toFixed(2);
+      popupBody.innerHTML = `<b>${il.name}</b><br>${il.desc}` + (il.interactive ? '<div class="hint">Move your mouse or finger over the canvas to steer it. Press &amp; hold for more.</div>' : il.reveal ? '<div class="hint">Press &amp; hold the canvas to reveal the trick.</div>' : '');
+      showPopup();
+      [...illList.children].forEach((b,k) => b.classList.toggle('active', k === i));
+    }
+
+    function randomIllusion(){
+      let i; do { i = Math.floor(Math.random()*ILLUSIONS.length); } while(i === cur && ILLUSIONS.length > 1);
+      selectIllusion(i,true);
+    }
+
+    illStrength.addEventListener('input', () => { ill = Number(illStrength.value); $('illStrVal').textContent = ill.toFixed(2); });
+    $('randomIllusion').addEventListener('click', randomIllusion);
+
+    ic.addEventListener('pointermove', (e) => {
+      const r = ic.getBoundingClientRect();
+      PT.x = e.clientX - r.left; PT.y = e.clientY - r.top; PT.last = performance.now();
+    });
+    ic.addEventListener('pointerdown', (e) => { pressing = true; ic.setPointerCapture(e.pointerId); });
+    ['pointerup','pointercancel','pointerleave'].forEach(ev => ic.addEventListener(ev, () => { pressing = false; }));
+
+    setInterval(() => { if(mode === 'illusions' && $('autoShuffle').checked && !pressing) randomIllusion(); }, 15000);
+
+    function autoPulse(tt){
+      if(!$('autoReveal').checked || !ILLUSIONS[cur].reveal) return 0;
+      const p = tt % 10;
+      return p < 5 ? 0 : p < 5.6 ? (p-5)/0.6 : p < 8 ? 1 : p < 8.6 ? 1-(p-8)/0.6 : 0;
+    }
+
+    function illLoop(ms){
+      requestAnimationFrame(illLoop);
+      if(mode !== 'illusions') return;
+      const w = ic.clientWidth, h = ic.clientHeight;
+      if(!w || !h) return;
+      const target = pressing && ILLUSIONS[cur].reveal ? 1 : autoPulse((ms - shownAt)/1000);
+      revealVal += (target - revealVal)*0.12;
+      const il = ILLUSIONS[cur], t = ms/1000;
+      let tx, ty;
+      if(ms - PT.last < 3000){ tx = PT.x; ty = PT.y; }
+      else { tx = w/2 + Math.sin(t*0.7)*w*0.28; ty = h/2 + Math.cos(t*0.53)*h*0.26; }
+      if(!PT.init){ PT.sx = tx; PT.sy = ty; PT.init = true; }
+      PT.sx += (tx - PT.sx)*0.12; PT.sy += (ty - PT.sy)*0.12;
+      if(il.trail && !needClear){
+        R_(ictx,0,0,w,h,`rgba(14,18,34,${il.trail})`);
+      } else {
+        ictx.clearRect(0,0,w,h);
+        R_(ictx,0,0,w,h,'#0e1222');
+        needClear = false;
+      }
+      il.draw(ictx,w,h,t,ill,revealVal,{ x:PT.sx, y:PT.sy, down:pressing, a:AU.level() });
+    }
+    requestAnimationFrame(illLoop);
+
+    // Mode switching
+    function setMode(m){
+      mode = m;
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
+      $('kaleidoPanel').style.display = m === 'kaleido' ? '' : 'none';
+      $('illusionPanel').style.display = m === 'illusions' ? '' : 'none';
+      canvas.style.display = m === 'kaleido' ? 'block' : 'none';
+      ic.style.display = m === 'illusions' ? 'block' : 'none';
+      $('infoBtn').style.display = m === 'illusions' ? 'flex' : 'none';
+      if(m !== 'illusions') hidePopup();
+      $('tapLabel').textContent = m === 'kaleido' ? 'Tap to change pattern' : 'Tap for a random illusion';
+      if(m === 'illusions'){
+        icResize();
+        if(!illInit){ illInit = true; randomIllusion(); } else showPopup();
+      } else {
+        resize();
+      }
+    }
+    document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+    selectIllusion(0,false);
+
+    // Palette chips
+    const themeList = $('themeList');
+    function setTheme(i){ themeIdx = i; TH = THEMES[i]; needClear = true; [...themeList.children].forEach((b,k) => b.classList.toggle('active', k === i)); }
+    THEMES.forEach((th,i) => { const b = document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=th.name; b.addEventListener('click', () => setTheme(i)); themeList.appendChild(b); });
+    setTheme(0);
+
+    $('audioSel').addEventListener('change', (e) => AU.set(e.target.value));
+
+    // Trip mode: auto-cycle the interactive effects, fullscreen, panel hidden
+    const fade = $('fade');
+    function pickTrip(){
+      const idx = ILLUSIONS.map((x,i) => x.interactive ? i : -1).filter(i => i >= 0 && i !== cur);
+      selectIllusion(idx[Math.floor(Math.random()*idx.length)],true);
+      setTheme(Math.floor(Math.random()*(THEMES.length-1)));
+    }
+    function setTrip(on){
+      clearInterval(trip); trip = null;
+      if(on){
+        setMode('illusions'); setPanel(false); hidePopup();
+        trip = setInterval(() => { fade.classList.add('on'); setTimeout(() => { pickTrip(); fade.classList.remove('on'); }, 550); }, 12000);
+        pickTrip();
+        if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+      }
+      $('tripBtn').textContent = on ? '⏹ Stop trip' : '🌀 Trip mode';
+    }
+    $('tripBtn').addEventListener('click', () => setTrip(!trip));
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && trip) setTrip(false); });
+    document.addEventListener('fullscreenchange', () => { if(!document.fullscreenElement && trip) setTrip(false); });
+    $('fsBtn').addEventListener('click', () => {
+      if(document.fullscreenElement) document.exitFullscreen(); else if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    });
+
+    // Screenshot + shareable link
+    $('shotBtn').addEventListener('click', () => {
+      const cv = mode === 'illusions' ? ic : canvas;
+      try{ const a = document.createElement('a'); a.download = 'illusion.png'; a.href = cv.toDataURL('image/png'); a.click(); }
+      catch(e){ alert('Could not capture this frame.'); }
+    });
+    $('linkBtn').addEventListener('click', async () => {
+      const url = location.href.split('#')[0] + `#i=${cur}&s=${ill.toFixed(2)}&t=${themeIdx}`;
+      try{ await navigator.clipboard.writeText(url); $('linkBtn').textContent = '✓ Copied'; }
+      catch(e){ prompt('Copy this link:', url); }
+      setTimeout(() => { $('linkBtn').textContent = '🔗 Copy link'; }, 1600);
+    });
+    (function loadHash(){
+      const q = new URLSearchParams(location.hash.slice(1)), i = Number(q.get('i'));
+      if(q.has('i') && ILLUSIONS[i]){
+        ill = Math.min(1,Math.max(0,Number(q.get('s')) || 0.5));
+        if(THEMES[Number(q.get('t'))]) setTheme(Number(q.get('t')));
+        illInit = true; setMode('illusions'); selectIllusion(i,false);
+      }
+    })();
+  </script>
+</body>
+</html>
